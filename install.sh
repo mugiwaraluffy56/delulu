@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install the delulu skills + judge agent into Claude Code (user scope by default).
-#   ./install.sh            -> ~/.claude/skills/{delulu,delulu-prompt,empirical}, ~/.claude/agents/delulu-judge.md (symlinks)
+#   ./install.sh            -> ~/.claude/{skills/*,agents/delulu-judge.md,commands/judge.md} (symlinks)
 #   ./install.sh --project  -> ./.claude/... of the current directory
 #   ./install.sh --copy     -> copy instead of symlink
 set -euo pipefail
@@ -36,5 +36,8 @@ for skill in "$here"/skills/*/; do
   place "$skill" "$dest/skills/$(basename "$skill")"
 done
 place "$here/agents/delulu-judge.md" "$dest/agents/delulu-judge.md"
+mkdir -p "$dest/commands"
+place "$here/commands/judge.md" "$dest/commands/judge.md"
+echo "note: the test-edit guard hook only ships with the plugin install (/plugin install delulu@delulu)"
 python3 "$here/skills/delulu/scripts/bench.py" --self-test
 python3 "$here/skills/delulu/scripts/redcheck.py" --self-test >/dev/null && echo "redcheck.py self-test OK"

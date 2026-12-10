@@ -40,14 +40,17 @@ Decide the mode before doing anything. Say which mode you picked, in one line.
 3. **An isolated workspace** — before the first commit, `git switch -c delulu/<lever>` (or use
    a worktree) from a clean commit, so every experiment is revertible and the base branch stays
    the baseline the judge measures against. Never run delulu on uncommitted user work; commit or stash first
-   only with the user's say-so.
+   only with the user's say-so. Then mark the run active:
+   `mkdir -p .delulu && touch .delulu/active && echo .delulu/ >> .git/info/exclude`.
+   While that file exists, the plugin's hook asks the user before any edit to an existing
+   test file, so the anti-cheat rule is enforced and not just advised.
 4. **Budget awareness** — these runs are long. If the user set no budget, cap yourself at a
    reasonable number of experiment iterations (default 8) and report before going further.
 
 ## 3. Write the contract
 
-Before touching code, write this block into the conversation (and `DELULU.md` in the repo root
-if the run will span sessions). It is the thing the judge grades against later.
+Before touching code, write this block into the conversation and to `.delulu/CONTRACT.md`
+(it survives across sessions). It is the thing the judge grades against later.
 
 ```
 LEVER:        <one of: speed | subtract | bugs→properties | invariants>  (max 2)
@@ -131,6 +134,12 @@ contract and commands, not your conclusions. Fix what it finds, then report. If 
 more than trivial, have the judge re-check that commit too; otherwise list it as not re-judged.
 Scale the judge to the change: a single-function rewrite needs one focused pass, not an audit.
 
+**Judge panel for high stakes** (production paths, deletions across modules, or the user asks):
+run two judges in parallel on *different* models (Agent tool `model`: e.g. one `sonnet`, one
+`opus`), each with the same brief. A model tends to go easy on work that looks like its own,
+so require both to return PASS. If they disagree, the stricter verdict stands until you
+resolve the disagreement with evidence.
+
 ## 7. Final report
 
 Your final message to the user uses this shape even when no report file is requested —
@@ -147,3 +156,5 @@ Judge verdict: <PASS / PARTIAL / FAIL + its top issue>
 Not verified: <honest list>
 Next lever: <the biggest remaining idea, if any>
 ```
+
+After the report, end the run: `rm -f .delulu/active` (keep `.delulu/CONTRACT.md` as the record).

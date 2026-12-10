@@ -6,6 +6,8 @@ s="$root/skills/delulu/scripts"
 
 python3 "$s/bench.py" --self-test
 python3 "$s/redcheck.py" --self-test >/dev/null && echo "redcheck.py self-test OK"
+python3 "$root/skills/delulu-ablate/scripts/ablate.py" --self-test
+python3 "$root/hooks/guard_tests.py" --self-test
 
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 git -C "$tmp" init -q
