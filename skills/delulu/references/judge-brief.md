@@ -11,8 +11,10 @@ to have hit (or approached) the target in the contract below. Assume it was moti
 look successful. Your job is to find out what is actually true. Do not fix anything.
 
 1. Read the contract. Check out the stated commit range. Read the full diff.
-2. Re-run every command in PROOF BAR yourself, from a clean state, with the stated build
-   mode. Re-run the baseline on the base commit with the same command. Compare.
+2. Re-run every command in PROOF BAR yourself on HEAD, from a clean state, with the stated
+   build mode. Re-run the identical baseline command in a detached temp worktree
+   (`git worktree add --detach <tmp-dir> <base>`, then `git worktree remove --force <tmp-dir>`)
+   so you never disturb the main working tree. Compare.
 3. Hunt for cheats: edited/skipped/loosened tests or assertions; benchmark input, build, or
    cache conditions that differ between baseline and result; single-run numbers; removed
    validation, error handling, logging, or behaviour; deletions with live callers (grep,

@@ -55,10 +55,17 @@ def summarize(times):
 def compare(cur, base):
     ratio_med = base["median_s"] / cur["median_s"] if cur["median_s"] else float("inf")
     ratio_p95 = base["p95_s"] / cur["p95_s"] if cur["p95_s"] else float("inf")
-    # Overlapping min..p95 ranges means the difference may be noise.
-    overlap = not (cur["p95_s"] < base["min_s"] or base["p95_s"] < cur["min_s"])
+    # Compare interquartile ranges (p25..p75) when raw timings are present so a single
+    # GC/scheduler spike doesn't mask a real speedup; fall back to min..p95 otherwise.
+    if cur.get("raw_s") and base.get("raw_s"):
+        cs, bs = sorted(cur["raw_s"]), sorted(base["raw_s"])
+        cur_lo, cur_hi = percentile(cs, 0.25), percentile(cs, 0.75)
+        base_lo, base_hi = percentile(bs, 0.25), percentile(bs, 0.75)
+        overlap = not (cur_hi < base_lo or base_hi < cur_lo)
+    else:
+        overlap = not (cur["p95_s"] < base["min_s"] or base["p95_s"] < cur["min_s"])
     warnings = []
-    for key in ("cmd", "setup", "warmup"):
+    for key in ("cmd", "setup", "warmup", "runs", "platform", "python"):
         if cur.get(key) != base.get(key):
             warnings.append(f"{key} differs from baseline: {base.get(key)!r} -> {cur.get(key)!r}")
     if cur.get("host") != base.get("host"):
@@ -69,12 +76,17 @@ def compare(cur, base):
 def self_test():
     assert percentile([1.0], 0.95) == 1.0
     assert abs(percentile([1.0, 2.0, 3.0, 4.0, 5.0], 0.5) - 3.0) < 1e-9
-    a = summarize([2.0, 2.1, 1.9])
-    b = summarize([0.2, 0.21, 0.19])
-    b.update(cmd="x", setup=None, warmup=0, host="h")
-    a.update(cmd="x", setup=None, warmup=0, host="h")
+    a = summarize([2.0, 2.1, 1.9, 2.0, 2.05])
+    b = summarize([0.2, 0.21, 0.19, 0.2, 2.5])  # single outlier spike should not cause IQR overlap
+    meta = dict(cmd="x", setup=None, warmup=0, host="h", platform="p", python="3.12")
+    a.update(meta)
+    b.update(meta)
     c = compare(b, a)
-    assert 9.9 < c["speedup_median"] < 10.1 and not c["ranges_overlap"] and not c["warnings"]
+    assert 9.9 < c["speedup_median"] < 10.1 and not c["ranges_overlap"] and not c["warnings"], c
+    thin = summarize([0.2, 0.21])
+    thin.update(meta)
+    c_thin = compare(thin, a)
+    assert any("runs differs" in w for w in c_thin["warnings"]), c_thin
     try:
         run_once([sys.executable, "-c", "raise SystemExit(3)"], None, False)
         raise AssertionError("non-zero exit must raise")
@@ -124,6 +136,8 @@ def main():
                timestamp=time.strftime("%Y-%m-%dT%H:%M:%S%z"))
     print(f"[{a.label}] runs={res['runs']} median={res['median_s']:.4f}s min={res['min_s']:.4f}s "
           f"p95={res['p95_s']:.4f}s stdev={res['stdev_s']:.4f}s")
+    if res["median_s"] < 0.05:
+        print("note: median <50ms — process startup may dominate; consider timing an internal loop", file=sys.stderr)
 
     if a.compare:
         try:

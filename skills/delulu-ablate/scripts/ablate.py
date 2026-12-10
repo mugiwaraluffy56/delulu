@@ -25,8 +25,10 @@ import sys
 import tempfile
 
 AGENT_TEXT = re.compile(
-    r"(^|/)(AGENTS|CLAUDE|GEMINI)(\.local)?\.md$"
+    r"(^|/)(AGENTS|CLAUDE|GEMINI|COPILOT)(\.local)?\.md$"
     r"|(^|/)\.claude/(skills|agents|commands)/.+\.md$"
+    r"|(^|/)\.agents/skills/.+\.md$"
+    r"|(^|/)\.codex/.+\.md$"
     r"|(^|/)skills/[^/]+/(SKILL\.md|references/.+\.md)$"
     r"|(^|/)(agents|commands)/[^/]+\.md$"
     r"|(^|/)\.cursor/rules/.+"
@@ -35,11 +37,13 @@ AGENT_TEXT = re.compile(
     r"|(^|/)\.windsurfrules$"
     r"|(^|/)\.clinerules(/.+)?$"
     r"|(^|/)\.github/copilot-instructions\.md$"
+    r"|(^|/)\.github/instructions/.+\.instructions\.md$"
     r"|(^|/)\.kiro/steering/.+"
     r"|(^|/)\.qoder/rules/.+"
     r"|(^|/)(docs/)?(architecture|ARCHITECTURE|spec|SPEC|CONVENTIONS|CONTRIBUTING)[^/]*\.md$"
 )
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "dist", "build", "__pycache__", ".delulu"}
+READ_TOOLS = {"Read", "View", "Open", "read_file", "view_file", "Bash", "run_command"}
 
 
 def git(repo, *args):
@@ -47,6 +51,17 @@ def git(repo, *args):
     if p.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)} failed in {repo}: {p.stderr.strip()}")
     return p.stdout
+
+
+def default_base_ref(wt):
+    for ref in ("main", "master"):
+        p = subprocess.run(["git", "-C", wt, "rev-parse", "--verify", "--quiet", ref], capture_output=True, text=True)
+        if p.returncode == 0:
+            return ref
+    p = subprocess.run(["git", "-C", wt, "symbolic-ref", "--short", "refs/remotes/origin/HEAD"], capture_output=True, text=True)
+    if p.returncode == 0 and p.stdout.strip():
+        return p.stdout.strip()
+    raise RuntimeError(f"could not determine default base branch in {wt}; pass LABEL=WORKTREE:BASE")
 
 
 def inventory(repo):
@@ -64,8 +79,22 @@ def inventory(repo):
     return sorted(rows, key=lambda r: -r["bytes"])
 
 
+def _normalize_rel(raw_path, repo_abs):
+    p = raw_path.replace("\\", "/")
+    prefix = repo_abs.rstrip("/") + "/"
+    if p.startswith(prefix):
+        return p[len(prefix):]
+    return p.lstrip("./")
+
+
 def leaks(transcript, repo):
+    repo_abs = os.path.abspath(repo).replace("\\", "/")
     agent_files = {r["path"] for r in inventory(repo)}
+    # Precompile path-boundary patterns so `sub/AGENTS.md` never falsely matches root `AGENTS.md`.
+    patterns = {
+        path: re.compile(r"(?:^|[\s\"'=:(\[,])(?:\./|" + re.escape(repo_abs.rstrip("/") + "/") + r")?" + re.escape(path) + r"(?:$|[\s\"')}\],;:])")
+        for path in agent_files
+    }
     opened = {}
     with open(transcript) as fh:
         for n, line in enumerate(fh, 1):
@@ -82,10 +111,21 @@ def leaks(transcript, repo):
             for block in content:
                 if block.get("type") != "tool_use":
                     continue
-                inp = json.dumps(block.get("input") or {})
-                for path in agent_files:
-                    if path in inp:
-                        opened.setdefault(path, []).append(f"{block.get('name')}@line{n}")
+                tool = block.get("name") or ""
+                if tool not in READ_TOOLS:
+                    continue
+                tool_input = block.get("input") or {}
+                direct_path = tool_input.get("file_path") or tool_input.get("path") or tool_input.get("Path")
+                if isinstance(direct_path, str):
+                    rel = _normalize_rel(direct_path, repo_abs)
+                    if rel in agent_files:
+                        opened.setdefault(rel, []).append(f"{tool}@line{n}")
+                    continue
+                cmd = tool_input.get("command") or tool_input.get("CommandLine") or ""
+                if isinstance(cmd, str) and cmd:
+                    for path, rx in patterns.items():
+                        if rx.search(cmd):
+                            opened.setdefault(path, []).append(f"{tool}@line{n}")
     return {"opened": opened, "never_opened": sorted(agent_files - set(opened))}
 
 
@@ -102,10 +142,11 @@ def blind(runs, out, seed):
         label, rest = spec.split("=", 1)
         wt, _, base = rest.partition(":")
         if not base:
-            base = git(wt, "merge-base", "HEAD", "main").strip()
+            base = git(wt, "merge-base", "HEAD", default_base_ref(wt)).strip()
         diff = git(wt, "diff", "--no-color", "--no-prefix", f"{base}", "--", ".", ":(exclude).delulu")
+        # Redact git metadata SHAs without mangling hex literals/colors/UUIDs inside code lines.
         diff = re.sub(r"^index [0-9a-f]+\.\.[0-9a-f]+.*$", "index REDACTED", diff, flags=re.M)
-        diff = re.sub(r"\b[0-9a-f]{7,40}\b", "<sha>", diff)
+        diff = re.sub(r"^(commit|From) [0-9a-f]{7,40}\b", r"\1 <sha>", diff, flags=re.M)
         rid = None
         while rid is None or rid in ids:
             rid = f"run-{rng.randrange(16**6):06x}"
@@ -123,33 +164,39 @@ def blind(runs, out, seed):
 def self_test():
     assert AGENT_TEXT.search("AGENTS.md") and AGENT_TEXT.search("sub/CLAUDE.md")
     assert AGENT_TEXT.search(".cursor/rules/a.mdc") and AGENT_TEXT.search("skills/x/SKILL.md")
+    assert AGENT_TEXT.search(".github/instructions/api.instructions.md") and AGENT_TEXT.search(".agents/skills/foo/SKILL.md")
     assert AGENT_TEXT.search("docs/architecture.md") and AGENT_TEXT.search(".clinerules")
     assert not AGENT_TEXT.search("README.md") and not AGENT_TEXT.search("src/agents.py")
     with tempfile.TemporaryDirectory() as d:
         repo = os.path.join(d, "r")
         os.makedirs(os.path.join(repo, ".cursor", "rules"))
+        os.makedirs(os.path.join(repo, "sub"))
         open(os.path.join(repo, "AGENTS.md"), "w").write("x" * 400 + "\n")
+        open(os.path.join(repo, "sub", "AGENTS.md"), "w").write("z\n")
         open(os.path.join(repo, ".cursor", "rules", "a.mdc"), "w").write("y\n")
-        open(os.path.join(repo, "main.py"), "w").write("print(1)\n")
+        open(os.path.join(repo, "main.py"), "w").write("COLOR = 0xdeadbeef\nprint(1)\n")
         inv = inventory(repo)
-        assert [r["path"] for r in inv] == ["AGENTS.md", ".cursor/rules/a.mdc"], inv
+        assert [r["path"] for r in inv] == ["AGENTS.md", ".cursor/rules/a.mdc", "sub/AGENTS.md"], inv
         assert inv[0]["approx_tokens"] == 100
         t = os.path.join(d, "t.jsonl")
         with open(t, "w") as fh:
+            # Reading sub/AGENTS.md must NOT falsely mark root AGENTS.md as opened.
             fh.write(json.dumps({"message": {"content": [{"type": "tool_use", "name": "Read",
-                                 "input": {"file_path": repo + "/AGENTS.md"}}]}}) + "\nnot json\n")
+                                 "input": {"file_path": repo + "/sub/AGENTS.md"}}]}}) + "\nnot json\n")
         lk = leaks(t, repo)
-        assert list(lk["opened"]) == ["AGENTS.md"] and lk["never_opened"] == [".cursor/rules/a.mdc"], lk
-        subprocess.run(["git", "-C", repo, "init", "-q", "-b", "main"], check=True)
+        assert list(lk["opened"]) == ["sub/AGENTS.md"], lk
+        assert lk["never_opened"] == [".cursor/rules/a.mdc", "AGENTS.md"], lk
+        # Verify default_base_ref works on master-branch repos and blind() preserves hex literals.
+        subprocess.run(["git", "-C", repo, "init", "-q", "-b", "master"], check=True)
         c = ["git", "-C", repo, "-c", "user.email=t@t", "-c", "user.name=t"]
         subprocess.run(c + ["add", "-A"], check=True)
         subprocess.run(c + ["commit", "-qm", "base"], check=True)
-        open(os.path.join(repo, "main.py"), "w").write("print(2)\n")
+        open(os.path.join(repo, "main.py"), "w").write("COLOR = 0xdeadbeef\nprint(2)\n")
         out = os.path.join(d, "blind")
-        key_path = blind([f"A={repo}:HEAD"], out, 1)
+        key_path = blind([f"A={repo}"], out, 1)
         (rid,) = os.listdir(out)
         patch = open(os.path.join(out, rid, "diff.patch")).read()
-        assert "print(2)" in patch and "index REDACTED" in patch, patch
+        assert "print(2)" in patch and "0xdeadbeef" in patch and "index REDACTED" in patch, patch
         assert json.load(open(key_path)) == {rid: "A"} and not key_path.startswith(out + os.sep)
     print("ablate.py self-test OK")
 

@@ -6,8 +6,10 @@ Goal: find the performance floor, not the first cheap win.
 - Pick the user-visible metric (request latency, job wall time, CI time, startup, memory)
   and the realistic workload (production-size input, real data shape, not a toy).
 - Build in release/production mode. A dev build baseline inflates every later "win".
-- `python3 scripts/bench.py --runs 20 --warmup 3 --label baseline --out bench/baseline.json -- <cmd>`
+- `python3 <skill-dir>/scripts/bench.py --runs 20 --warmup 3 --label baseline --out bench/baseline.json -- <cmd>`
   For cold starts use `--warmup 0` and clear caches between runs yourself (`--setup "<cmd>"`).
+  For fast functions (<50 ms), subprocess startup dominates `bench.py` wall time — time an
+  internal N-iteration loop inside a benchmark script (and still report end-to-end process time).
 - Record machine, build flags, input size, cold/warm in the contract.
 
 ## Find where time goes

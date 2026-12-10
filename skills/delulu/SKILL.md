@@ -72,8 +72,10 @@ The target is a search heuristic, not a promise. Never write a speedup you have 
 Read the playbook for your lever before step 2:
 `references/levers/speed.md` · `subtract.md` · `bugs-to-properties.md` · `invariants.md`.
 
-1. **Baseline.** Measure under production-like conditions using the bundled scripts
-   (`scripts/bench.py`, `scripts/redcheck.py`, `scripts/bug_mine.py` — run with `--help`).
+1. **Baseline.** Measure under production-like conditions using the bundled scripts in
+   this skill's directory (`<skill-dir>/scripts/bench.py`, `<skill-dir>/scripts/redcheck.py`,
+   `<skill-dir>/scripts/bug_mine.py` — run with `--help`; resolve `<skill-dir>` from where
+   this `SKILL.md` lives since `cwd` is the target repo).
    Save the raw numbers to a file in the repo, never a temp dir.
 2. **Map the ceiling.** Find where the cost actually lives (profile, dependency graph, git
    history, call sites). Write down why the tame fix caps out.
@@ -126,19 +128,25 @@ These are the specific ways ambitious runs lie. Each one has burned real people.
 
 ## 6. Independent verdict
 
-Do not grade yourself. When the loop ends, hand the contract and the branch to the
-`delulu-judge` agent if it is installed (Agent tool, `subagent_type: "delulu:delulu-judge"` when
-installed as a plugin, `"delulu-judge"` when installed standalone); otherwise
-spawn a general-purpose agent with the contents of `references/judge-brief.md`. Give it the
-contract and commands, not your conclusions. Fix what it finds, then report. If the fix is
-more than trivial, have the judge re-check that commit too; otherwise list it as not re-judged.
-Scale the judge to the change: a single-function rewrite needs one focused pass, not an audit.
+Do not grade yourself. When the loop ends, hand the contract and the branch to a fresh
+adversarial verifier:
+- **Claude Code:** spawn the `delulu-judge` agent (Agent tool, `subagent_type: "delulu:delulu-judge"`
+  when installed as a plugin, `"delulu-judge"` when installed standalone), or a general-purpose
+  subagent with `references/judge-brief.md`.
+- **Other harnesses (Codex, Gemini, Devin, Cursor, Kimi, Grok, Qoder):** spawn a fresh
+  subagent / isolated session with the contents of `references/judge-brief.md`, the contract,
+  and the commit range.
+
+Give the judge the contract and commands, not your conclusions. Fix what it finds, then report.
+If the fix is more than trivial, have the judge re-check that commit too; otherwise list it as
+not re-judged. Scale the judge to the change: a single-function rewrite needs one focused pass,
+not an audit.
 
 **Judge panel for high stakes** (production paths, deletions across modules, or the user asks):
-run two judges in parallel on *different* models (Agent tool `model`: e.g. one `sonnet`, one
-`opus`), each with the same brief. A model tends to go easy on work that looks like its own,
-so require both to return PASS. If they disagree, the stricter verdict stands until you
-resolve the disagreement with evidence.
+run two judges in parallel on *different* models (e.g. `sonnet` + `opus`, or two different
+providers/tiers on your harness), each with the same brief. A model tends to go easy on work
+that looks like its own, so require both to return PASS. If they disagree, the stricter verdict
+stands until you resolve the disagreement with evidence.
 
 ## 7. Final report
 

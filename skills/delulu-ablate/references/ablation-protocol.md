@@ -42,19 +42,21 @@ claude -p "$(cat ~/ablate-probes/t1/prompt.md)" \
 git add -A && git commit -qm run
 ```
 
-Fresh session per run, same prompt file, same model, no shared caches or memory. Record
+Fresh session per run, same prompt file, same model, no shared caches or memory. (On
+non-Claude harnesses like Codex, Gemini, Cursor, or Devin, substitute that harness's
+non-interactive CLI flag for `claude -p` while keeping the same isolation.) Record
 tokens and duration from the transcript's final result event.
 
 ## Leak audit
 
-`python3 scripts/ablate.py leaks ~/ablate-runs/A-t1-r1.jsonl --repo ../ablate-A-t1-r1`
+`python3 <skill-dir>/scripts/ablate.py leaks ~/ablate-runs/A-t1-r1.jsonl --repo ../ablate-A-t1-r1`
 shows which instruction files were actually opened. Text that's present but never opened
 only helps if it was already injected into context (root CLAUDE.md/AGENTS.md); note which.
 
 ## Blind grading
 
 ```bash
-python3 scripts/ablate.py blind \
+python3 <skill-dir>/scripts/ablate.py blind \
   --run A-t1-r1=../ablate-A-t1-r1:ablate/A --run C-t1-r1=../ablate-C-t1-r1:ablate/C ... \
   --out ~/ablate-blind/t1 --seed 7
 ```
