@@ -10,4 +10,4 @@ jobs:
           python-version: "3.12"
       - run: tests/run.sh
       - name: Validate JSON manifests
-        run: for f in .claude-plugin/*.json .codex-plugin/*.json evals/trigger-eval.json; do python3 -m json.tool "$f" >/dev/null && echo "ok $f"; done
+        run: for f in .claude-plugin/*.json .codex-plugin/*.json .github/plugin/*.json gemini-extension.json hooks/*.json evals/trigger-eval.json; do python3 -m json.tool "$f" >/dev/null && echo "ok $f"; done

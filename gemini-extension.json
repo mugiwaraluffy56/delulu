@@ -1,0 +1,6 @@
+{
+  "name": "delulu",
+  "version": "0.2.0",
+  "description": "Delusional prompting for coding agents: 10-100x targets with empirical proof, an adversarial judge, a prompt rewriter, and an ablation audit for your agent docs.",
+  "contextFileName": "AGENTS.md"
+}

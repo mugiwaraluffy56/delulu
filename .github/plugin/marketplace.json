@@ -1,0 +1,28 @@
+{
+  "name": "delulu",
+  "description": "Delusional prompting, with receipts.",
+  "owner": {
+    "name": "mugiwaraluffy56",
+    "url": "https://github.com/mugiwaraluffy56"
+  },
+  "plugins": [
+    {
+      "name": "delulu",
+      "description": "Ambitious 10-100x targets plus empirical proof: four skills, a judge agent, a /judge command, and a test-edit guard hook.",
+      "source": "./",
+      "category": "development",
+      "tags": [
+        "agent-skills",
+        "empirical",
+        "invariants",
+        "performance",
+        "prompt-engineering",
+        "property-testing",
+        "refactoring",
+        "verification"
+      ],
+      "commands": "commands/",
+      "skills": "skills/"
+    }
+  ]
+}

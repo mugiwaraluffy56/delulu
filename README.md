@@ -1,107 +1,100 @@
-<p align="center"><img src=".claude-plugin/icon.png" width="128" alt="delulu icon"></p>
+<p align="center"><img src=".claude-plugin/icon.png" width="120" alt=""></p>
 
-# delulu: delusional prompting, with receipts
+# delulu
 
-A Claude Code plugin (Codex works too) built on two viral posts by Lauren Tan (@poteto).
+skills that make your coding agent aim way too high, and then make it prove it actually got there.
 
-**"your prompts should feel a little delusional"**
+## why
+
+lauren ([@poteto](https://x.com/poteto/status/2126754224843473374)) posted that your prompts should feel a little delusional. stuff like:
+
 - make this 100x faster
 - delete half the codebase without breaking anything
 - turn every bug we've ever fixed into a property test
 - find all implicit invariants, formally prove them or find counterexamples
 
-**"it's kind of a cheat code to sprinkle 'empirical(ly)' into your prompts"**
-- be empirical
-- prove empirically
+then a follow up: sprinkle "be empirical" and "prove empirically" into your prompts.
 
-Plus the follow-up list people pile on: first principles, rigorously, quantitatively, step by
-step, no fluff, steelman, evidence-based, objectively, maximum truth, falsify assumptions.
+i tried it and it works. ask for 100x and the agent stops doing the lazy 10% fix and actually rethinks the thing. the problem is it also starts lying to you. warm cache benchmarks, one run instead of twenty, "fixed" tests, deleted code that a cron job still needed. so i made these skills to keep the big goals and kill the cheating.
 
-An ambitious target pushes an agent past the first 10% fix. Empirical words stop it from
-claiming wins it never measured. On their own, both fail. Ambition alone gets you a gamed
-benchmark: warm caches, dev-build baselines, loosened tests, deleting code a cron job still
-calls. Rigor alone gets you a carefully verified 10%. This plugin turns both into behaviour
-you can check.
+## what's in here
 
-## Skills
+**skills**
 
-| Skill | Use it for | Example |
-|---|---|---|
-| `delulu` | Running an ambitious engineering change end to end: contract, baseline, one experiment per commit, anti-cheat checks, independent judge, report | `be delusional: make the import pipeline 100x faster` |
-| `empirical` | Answering or deciding with evidence: run it, falsify assumptions, quantify, steelman, end with a claims ledger | `is set() really faster than a list for 50 items? be empirical` |
-| `delulu-prompt` | Rewriting a tame prompt into an ambitious one with empirical guardrails, without running it | `rewrite this prompt to be delusional: "clean up utils/"` |
+- `delulu` does the actual run. it writes a contract first (target, what can't change, how it'll be proven), measures a baseline, makes one change per commit, breaks its own code on purpose to check the tests notice, then gets a separate agent to check its work.
+- `empirical` is for when you want answers backed by real output, not vibes. it runs the experiment, tries to prove itself wrong, and ends with a list of every claim and whether it was verified.
+- `delulu-prompt` takes your boring prompt and rewrites it into a delusional one with guardrails. it only writes the prompt, doesn't run anything.
+- `delulu-ablate` checks if your AGENTS.md / CLAUDE.md / rules / skills actually help. turns the rules that can be checked into lints and tests, deletes the rest, and runs a blind experiment to see what text is worth keeping.
 
-Agent: **`delulu-judge`** is an adversarial verifier. It reruns the proof bar itself, hunts
-for benchmark gaming and weakened tests, mutation-checks the suite, and returns
-PASS / PARTIAL / FAIL.
+**other stuff**
 
-Every `delulu` run ends with a DELULU REPORT: target vs measured result, invariants, red
-check, judge verdict, and what wasn't verified. Small tasks are skipped on purpose.
+- `delulu-judge` agent. reruns the benchmarks itself and looks for cheating. says PASS, PARTIAL or FAIL.
+- `/delulu:judge` command. point it at any branch where an agent claims some big win and it checks it.
+- a hook that asks you before the agent edits an existing test during a delulu run. that's the most common way these runs cheat.
 
-## Install
+## install
 
-Claude Code, from the marketplace in this repo:
+claude code
 
 ```
 /plugin marketplace add mugiwaraluffy56/delulu
 /plugin install delulu@delulu
 ```
 
-Without the plugin system (symlinks into `~/.claude`, or `./.claude` with `--project`):
-
-```bash
-git clone https://github.com/mugiwaraluffy56/delulu && cd delulu && ./install.sh
-```
-
-## Layout
+codex
 
 ```
-.claude-plugin/                 plugin.json, marketplace.json, icon.png
-.codex-plugin/plugin.json       Codex manifest
-skills/
-  delulu/
-    SKILL.md                    triage → contract → loop → anti-cheat → judge → report
-    references/levers/          speed · subtract · bugs-to-properties · invariants
-    references/judge-brief.md   verifier prompt for when the judge agent isn't installed
-    scripts/bench.py            runs a command N times, median/p95, compares to baseline
-    scripts/redcheck.py         mutates code, checks the suite goes red, restores it
-    scripts/bug_mine.py         lists fix commits from git history
-  empirical/SKILL.md            rigor words → concrete behaviours + claims ledger
-  delulu-prompt/SKILL.md        tame prompt → delusional prompt with empirical guardrails
-agents/delulu-judge.md          adversarial verifier
-evals/                          claude plugin eval cases + trigger eval set
-tests/run.sh                    script self-tests (run in CI)
-install.sh                      non-plugin install
+codex plugin marketplace add mugiwaraluffy56/delulu
+codex plugin add delulu@delulu
 ```
 
-## Development
+copilot cli
 
-```bash
-tests/run.sh                                                    # script self-tests
-claude plugin validate .                                        # manifests, skills, agent
-claude plugin eval . --allow-tools Write,Edit,Bash --scaffold   # real, billed model runs
+```
+copilot plugin marketplace add mugiwaraluffy56/delulu
+copilot plugin install delulu@delulu
 ```
 
-Development benchmark, with the skill vs without it (one run per case):
+gemini cli
 
-| Case | With skill | Without skill |
+```
+gemini extensions install https://github.com/mugiwaraluffy56/delulu
+```
+
+anything else: `npx skills add mugiwaraluffy56/delulu`, or clone it and run `./install.sh`. the hook only comes with the claude code plugin install.
+
+## how i use it
+
+```
+be delusional: make the csv import 100x faster
+is a set actually faster than a list for 50 items? be empirical
+rewrite this prompt to be delusional: "clean up src/utils"
+does our CLAUDE.md even help? ablate it
+/delulu:judge it says the parser is 40x faster now
+```
+
+small stuff like fixing a typo won't trigger it.
+
+## does it actually work
+
+i tested it on two tasks, with the skill and without:
+
+| task | with | without |
 |---|---|---|
-| rewrite-tame-prompt | 7/7 | 3/7 |
-| speed-report-100x | 8/8 | 3/8 |
+| rewrite a cleanup prompt | 7/7 | 3/7 |
+| make a slow function 100x faster | 8/8 | 3/8 |
 
-On the speed case, both runs reached about 830x. The difference was proof. Only the skill
-run recorded a baseline, closed test gaps, mutation-checked the suite, and had a judge,
-which caught a real error-handling regression. The `empirical` and `delulu-prompt` skills
-came after that benchmark; their eval cases are included but haven't been scored yet.
+on the speed one both got about 830x. the difference was the skill version actually proved it: baseline saved, missing tests added, mutation check, and the judge caught a real bug the other run shipped. only one run per task so far, so take it with some salt. `empirical`, `delulu-prompt` and `delulu-ablate` don't have scores yet.
 
-## Sources
+## dev
 
-- poteto, "your prompts should feel a little delusional": https://x.com/poteto/status/2126754224843473374
-- poteto, "sprinkle 'empirical(ly)' into your prompts" (Dec 2026 post on X)
-- MindStudio, "Delusional Prompting: Why Absurd AI Agent Goals Beat Modest Ones": https://www.mindstudio.ai/blog/delusional-prompting-ai-agents
-- gengu312/poteto-delusional (triage and anti-pattern ideas): https://github.com/gengu312/poteto-delusional
-- Dan McAteer, /be-delusional: https://x.com/daniel_mac8/status/2126853908005876195
+```
+tests/run.sh
+claude plugin validate .
+```
 
-## License
+## credits
+
+[@poteto](https://x.com/poteto) for the original idea, [mindstudio's writeup](https://www.mindstudio.ai/blog/delusional-prompting-ai-agents) for the failure modes, [gengu312/poteto-delusional](https://github.com/gengu312/poteto-delusional) and [@daniel_mac8](https://x.com/daniel_mac8/status/2126853908005876195) for earlier takes on it.
 
 MIT
