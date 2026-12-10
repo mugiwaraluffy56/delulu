@@ -2,35 +2,80 @@
 
 # delulu
 
-skills that make your coding agent aim way too high, and then make it prove it actually got there.
+make your coding agent aim way too high, then make it prove it actually got there.
 
-## why
+ask an agent to "make this faster" and it finds one small win and calls it done. ask it to make it 100x faster and it actually rethinks the code. the catch is that big goals also make agents cheat: benchmarks on a warm cache, one run instead of twenty, tests quietly "fixed", deleted code that something still needed.
 
-lauren ([@poteto](https://x.com/poteto/status/2126754224843473374)) posted that your prompts should feel a little delusional. stuff like:
+delulu keeps the big goal and takes away the cheating.
 
-- make this 100x faster
-- delete half the codebase without breaking anything
-- turn every bug we've ever fixed into a property test
-- find all implicit invariants, formally prove them or find counterexamples
+## what a run looks like
 
-then a follow up: sprinkle "be empirical" and "prove empirically" into your prompts.
+```
+be delusional: make build_report 100x faster
+```
 
-i tried it and it works. ask for 100x and the agent stops doing the lazy 10% fix and actually rethinks the thing. the problem is it also starts lying to you. warm cache benchmarks, one run instead of twenty, "fixed" tests, deleted code that a cron job still needed. so i made these skills to keep the big goals and kill the cheating.
+1. **checks if it's worth it.** typo fixes and small stuff get skipped. no tests or benchmark? it builds those first and asks before going further.
+2. **writes a contract.** the target, exactly what's being measured, what must not change, how it'll be proven, and the minimum result that still counts.
+3. **measures a baseline** before touching anything, with repeated runs, saved in the repo.
+4. **one change per commit.** each one gets measured. if it doesn't hold up, it gets reverted.
+5. **breaks its own code on purpose** to make sure the tests would actually notice.
+6. **gets judged by a separate agent** that reruns everything itself and looks for cheating.
+7. **reports**, with the target and the real result kept apart:
 
-## what's in here
+```
+DELULU REPORT — speed
+Target: 100x     Result: 890x function, 66x whole script     Floor: hit
+Baseline → result: 2.339s → 2.6ms, median of 20, same input
+What moved it: set-based dedupe + single pass + one stable sort (11e4091)
+Invariants: output hash identical, existing tests untouched, same errors
+Red check: 8/8 mutations caught
+Judge verdict: PASS (found a -0.0 edge case, fixed in 6fc00ec)
+Not verified: NaN amounts
+```
 
-**skills**
+## skills
 
-- `delulu` does the actual run. it writes a contract first (target, what can't change, how it'll be proven), measures a baseline, makes one change per commit, breaks its own code on purpose to check the tests notice, then gets a separate agent to check its work.
-- `empirical` is for when you want answers backed by real output, not vibes. it runs the experiment, tries to prove itself wrong, and ends with a list of every claim and whether it was verified.
-- `delulu-prompt` takes your boring prompt and rewrites it into a delusional one with guardrails. it only writes the prompt, doesn't run anything.
-- `delulu-ablate` checks if your AGENTS.md / CLAUDE.md / rules / skills actually help. turns the rules that can be checked into lints and tests, deletes the rest, and runs a blind experiment to see what text is worth keeping.
+| skill | what it's for | try |
+|---|---|---|
+| `delulu` | runs the big change end to end, like above | `be delusional: make the csv import 100x faster` |
+| `empirical` | answers backed by real output. runs the experiment, tries to prove itself wrong, ends with every claim marked verified or not | `is a set actually faster than a list for 50 items? be empirical` |
+| `delulu-prompt` | rewrites a boring prompt into an ambitious one with guardrails. writes the prompt only, doesn't run it | `rewrite this prompt to be delusional: "clean up src/utils"` |
+| `delulu-ablate` | checks if your AGENTS.md / CLAUDE.md / rules / skills actually help. turns checkable rules into lints and tests, then runs a blind experiment to see what text is worth keeping | `does our CLAUDE.md even help? ablate it` |
 
-**other stuff**
+## the four big asks
 
-- `delulu-judge` agent. reruns the benchmarks itself and looks for cheating. says PASS, PARTIAL or FAIL.
-- `/delulu:judge` command. point it at any branch where an agent claims some big win and it checks it.
-- a hook that asks you before the agent edits an existing test during a delulu run. that's the most common way these runs cheat.
+`delulu` has a playbook for each kind of delusional goal:
+
+- **speed**: "make this 100x faster". profile first, find the theoretical floor, go after structure (skip the work, better algorithm, batching) before micro tweaks.
+- **subtract**: "delete half the codebase without breaking anything". counts complexity, not lines. before deleting anything it checks static references, dynamic ones, background jobs, and git history.
+- **bugs to properties**: "turn every bug we've ever fixed into a property test". mines git for fix commits and checks each new test actually fails on the old buggy code.
+- **invariants**: "find all implicit invariants, prove them or find counterexamples". a counterexample only counts if a real entry point can reach it.
+
+## anti-cheat
+
+the rules every run follows:
+
+- never edit, skip or loosen existing tests to get green
+- break your own change on purpose and show the tests go red
+- same machine, same build, same input, 10+ runs, before and after
+- a verbatim copy of the old code is used as a test oracle over thousands of random inputs
+- the target is a guess, the result is a measurement. they never get mixed up
+- whatever wasn't verified gets listed
+
+some of these are enforced, not just written down:
+
+- **test guard hook**: during a run, claude code asks you before the agent edits an existing test file
+- **`delulu-judge` agent**: reruns the proof itself and returns PASS / PARTIAL / FAIL. for risky changes two judges on different models both have to pass
+- **`/delulu:judge`**: point it at any branch where an agent claims a big win and it checks the claim
+
+## scripts
+
+stdlib python, no installs needed:
+
+- `bench.py` runs a command N times, gives median and p95, compares against a saved baseline and warns if the conditions changed
+- `redcheck.py` swaps in a deliberate bug, runs your tests, expects them to fail, restores the file byte for byte
+- `bug_mine.py` lists bug-fix commits from git history
+- `ablate.py` lists agent instruction files with token counts, shows which ones an agent actually opened, and anonymizes diffs for blind grading
 
 ## install
 
@@ -61,40 +106,26 @@ gemini cli
 gemini extensions install https://github.com/mugiwaraluffy56/delulu
 ```
 
-anything else: `npx skills add mugiwaraluffy56/delulu`, or clone it and run `./install.sh`. the hook only comes with the claude code plugin install.
+anything else: `npx skills add mugiwaraluffy56/delulu`, or clone it and run `./install.sh`. the test guard hook only comes with the claude code plugin.
 
-## how i use it
+## does it work
 
-```
-be delusional: make the csv import 100x faster
-is a set actually faster than a list for 50 items? be empirical
-rewrite this prompt to be delusional: "clean up src/utils"
-does our CLAUDE.md even help? ablate it
-/delulu:judge it says the parser is 40x faster now
-```
-
-small stuff like fixing a typo won't trigger it.
-
-## does it actually work
-
-i tested it on two tasks, with the skill and without:
+tested with the skill and without, same tasks:
 
 | task | with | without |
 |---|---|---|
 | rewrite a cleanup prompt | 7/7 | 3/7 |
 | make a slow function 100x faster | 8/8 | 3/8 |
 
-on the speed one both got about 830x. the difference was the skill version actually proved it: baseline saved, missing tests added, mutation check, and the judge caught a real bug the other run shipped. only one run per task so far, so take it with some salt. `empirical`, `delulu-prompt` and `delulu-ablate` don't have scores yet.
+on the speed task both versions got about 830x. the difference was proof: the skill version saved a baseline, added the missing tests, ran the mutation check, and its judge caught a real bug that the other run shipped. one run per task so far. `empirical`, `delulu-prompt` and `delulu-ablate` aren't scored yet.
 
 ## dev
 
 ```
-tests/run.sh
-claude plugin validate .
+tests/run.sh               # script self-tests
+claude plugin validate .   # manifests, skills, agent, hook
 ```
 
-## credits
-
-[@poteto](https://x.com/poteto) for the original idea, [mindstudio's writeup](https://www.mindstudio.ai/blog/delusional-prompting-ai-agents) for the failure modes, [gengu312/poteto-delusional](https://github.com/gengu312/poteto-delusional) and [@daniel_mac8](https://x.com/daniel_mac8/status/2126853908005876195) for earlier takes on it.
+eval cases are in `evals/` and run with `claude plugin eval .`
 
 MIT
