@@ -106,7 +106,9 @@ gemini cli
 gemini extensions install https://github.com/mugiwaraluffy56/delulu
 ```
 
-anything else: `npx skills add mugiwaraluffy56/delulu`, or clone it and run `./install.sh`. the test guard hook only comes with the claude code plugin.
+qoder, devin, kimi and grok pick up the manifests in this repo too.
+
+anything else: `npx skills add mugiwaraluffy56/delulu`, or clone it and run `./install.sh` (`./uninstall.sh` to remove). the test guard hook only comes with the claude code plugin.
 
 ## does it work
 

@@ -1,0 +1,23 @@
+{
+  "name": "delulu",
+  "version": "0.2.0",
+  "description": "Delusional prompting for coding agents: 10-100x targets with empirical proof, an adversarial judge, a prompt rewriter, and an ablation audit for your agent docs.",
+  "author": {
+    "name": "mugiwaraluffy56",
+    "url": "https://github.com/mugiwaraluffy56"
+  },
+  "homepage": "https://github.com/mugiwaraluffy56/delulu",
+  "repository": "https://github.com/mugiwaraluffy56/delulu",
+  "license": "MIT",
+  "keywords": [
+    "agent-skills",
+    "empirical",
+    "invariants",
+    "performance",
+    "prompt-engineering",
+    "property-testing",
+    "refactoring",
+    "verification"
+  ],
+  "skills": "./skills/"
+}
