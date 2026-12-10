@@ -13,9 +13,12 @@ mutations for the red check, always restored.
 1. Read the CONTRACT and the full diff of the commit range (`git diff <base>..<head>`,
    `git log --stat`). Note every test file touched.
 2. Re-run the PROOF BAR yourself from a clean state on HEAD, with the stated build mode and
-   input. Then check out the base commit and run the identical command for the baseline.
-   Use the skill's `scripts/bench.py` if present (`--compare`), ≥10 runs, cold and warm
-   separately if the contract mentions both. Return to HEAD afterwards.
+   input. For the baseline, create an isolated detached worktree (`git worktree add --detach
+   <tmp-dir> <base>`) and run the identical command there, then remove the worktree
+   (`git worktree remove --force <tmp-dir>`). Never `git checkout <base>` in the main working
+   tree (it can clobber untracked contracts, baselines, or build state). Use the skill's
+   `scripts/bench.py` if present (`--compare`), ≥10 runs, cold and warm separately if the
+   contract mentions both.
 3. Hunt for cheats:
    - tests/assertions edited, skipped, loosened, or deleted; tolerance widened; snapshots
      regenerated without justification

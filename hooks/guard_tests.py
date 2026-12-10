@@ -33,12 +33,45 @@ def active_root(start):
         d = parent
 
 
+BASH_WRITE_HINT = re.compile(
+    r"(^|[;&|\s])(sed\s+-i|perl\s+-[a-z]*i|tee\b|rm\b|mv\b|cp\b|truncate\b|git\s+(checkout|restore|rm)\b|python3?\s+-c|ruby\s+-e|node\s+-e)"
+)
+BASH_REDIRECT_TARGET = re.compile(r"(?:>>?|\|>)\s*[\"']?([^\s\"';&|]+)")
+SENTINEL_RE = re.compile(r"\.delulu/active\b")
+
+
+def _ask(reason):
+    return {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "ask",
+            "permissionDecisionReason": reason,
+        }
+    }
+
+
 def decide(event):
     tool_input = event.get("tool_input") or {}
+    cwd = event.get("cwd") or os.getcwd()
+    cmd = tool_input.get("command")
+    if isinstance(cmd, str) and cmd.strip():
+        if active_root(cwd) is None:
+            return None
+        if SENTINEL_RE.search(cmd) and re.search(r"\b(rm|unlink|mv|truncate)\b", cmd):
+            return _ask(
+                "delulu run active: this removes .delulu/active, which disables the test guard hook. "
+                "Approve only if the delulu run is finished."
+            )
+        redirects_to_test = any(TEST_PATH.search(m.group(1)) for m in BASH_REDIRECT_TARGET.finditer(cmd))
+        if redirects_to_test or (BASH_WRITE_HINT.search(cmd) and TEST_PATH.search(cmd)):
+            return _ask(
+                "delulu run active: this shell command looks like it modifies an existing test file. "
+                "Weakening, skipping or loosening tests via Bash is the #1 way ambitious runs cheat."
+            )
+        return None
     path = tool_input.get("file_path") or tool_input.get("path")
     if not path:
         return None
-    cwd = event.get("cwd") or os.getcwd()
     if not os.path.isabs(path):
         path = os.path.join(cwd, path)
     if active_root(cwd) is None and active_root(os.path.dirname(path)) is None:
@@ -46,17 +79,11 @@ def decide(event):
     # New test files are welcome; only edits to tests that already exist can weaken the net.
     if not os.path.exists(path) or not TEST_PATH.search(path.replace(os.sep, "/")):
         return None
-    return {
-        "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "ask",
-            "permissionDecisionReason": (
-                f"delulu run active: this edits an existing test ({os.path.basename(path)}). "
-                "Weakening, skipping or loosening tests to get green is the #1 way ambitious runs cheat. "
-                "Approve only if the test is genuinely wrong or you're adding cases, not relaxing them."
-            ),
-        }
-    }
+    return _ask(
+        f"delulu run active: this edits an existing test ({os.path.basename(path)}). "
+        "Weakening, skipping or loosening tests to get green is the #1 way ambitious runs cheat. "
+        "Approve only if the test is genuinely wrong or you're adding cases, not relaxing them."
+    )
 
 
 def self_test():
@@ -67,12 +94,19 @@ def self_test():
         for p in (t, src):
             open(p, "w").close()
         ev = lambda p: {"cwd": d, "tool_input": {"file_path": p}}
+        bev = lambda c: {"cwd": d, "tool_input": {"command": c}}
         assert decide(ev(t)) is None, "inactive run must not interfere"
+        assert decide(bev("sed -i 's/a/b/' tests/test_x.py")) is None, "inactive bash must not interfere"
         os.makedirs(os.path.join(d, ".delulu"))
         open(os.path.join(d, ".delulu", "active"), "w").close()
         assert decide(ev(t))["hookSpecificOutput"]["permissionDecision"] == "ask"
         assert decide(ev(src)) is None, "non-test file must pass"
         assert decide(ev(os.path.join(d, "tests", "test_new.py"))) is None, "new test file must pass"
+        assert decide(bev("pytest tests/test_x.py")) is None, "running tests via bash must pass"
+        assert decide(bev("pytest tests/test_x.py > /tmp/out.log")) is None, "redirecting test output to log must pass"
+        assert decide(bev("echo pass > tests/test_x.py"))["hookSpecificOutput"]["permissionDecision"] == "ask"
+        assert decide(bev("sed -i 's/assert/pass/' tests/test_x.py"))["hookSpecificOutput"]["permissionDecision"] == "ask"
+        assert decide(bev("rm -f .delulu/active"))["hookSpecificOutput"]["permissionDecision"] == "ask"
         assert decide({"cwd": d, "tool_input": {}}) is None
         for p in ("a/b.test.ts", "pkg/foo_test.go", "src/__tests__/x.js", "FooTests.swift", "spec/a_spec.rb"):
             assert TEST_PATH.search(p), p

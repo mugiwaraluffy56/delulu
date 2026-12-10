@@ -15,7 +15,8 @@ checks, then keep only the text that a blinded experiment shows actually helps.*
 List every agent-facing text file with its byte size: `AGENTS.md`, `CLAUDE.md` (all
 levels), `.claude/skills/**`, `.cursor/rules/**`, `.windsurf/rules/**`, `.clinerules*`,
 `.github/copilot-instructions.md`, `.kiro/steering/**`, and architecture/spec docs that
-agents are pointed at. Use `scripts/inventory.py` (`--help`) for the table.
+agents are pointed at. Run `<skill-dir>/scripts/ablate.py inventory --repo .` (resolve
+`<skill-dir>` from this skill's directory, since `cwd` is the target repo) for the table.
 
 Then split each file into claims and classify every claim:
 
