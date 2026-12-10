@@ -1,0 +1,16 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "delulu",
+  "description": "Delusional prompting, with receipts.",
+  "owner": {
+    "name": "mugiwaraluffy56"
+  },
+  "plugins": [
+    {
+      "name": "delulu",
+      "description": "Ambitious 10-100x targets plus empirical proof: three skills and an adversarial judge agent.",
+      "source": "./",
+      "category": "development"
+    }
+  ]
+}

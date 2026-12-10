@@ -1,0 +1,22 @@
+[
+  {"query": "be delusional about this: our nightly ETL in etl/load_orders.py takes 47 minutes, I want it under 30 seconds. tests are in tests/etl/", "should_trigger": true},
+  {"query": "ok go full delulu mode on the search endpoint, p95 is 800ms and i want 100x better, dont just add an index and call it done", "should_trigger": true},
+  {"query": "I want to delete half of packages/core without breaking anything. we have decent jest coverage. how would you approach it, then do it", "should_trigger": true},
+  {"query": "go through our git history and turn every bug we've fixed in the billing module into a property test (we use hypothesis)", "should_trigger": true},
+  {"query": "find all the implicit invariants in src/ledger/ — things the code assumes but never checks — and either prove them or find a counterexample", "should_trigger": true},
+  {"query": "rewrite this prompt so it's more ambitious before I paste it into codex: 'make the dashboard load faster'", "should_trigger": true},
+  {"query": "our CI takes 22 min. I don't want 10% tweaks, I want an order of magnitude. figure out the floor and get us there, keep all the checks", "should_trigger": true},
+  {"query": "saw poteto's tweet about delusional prompts. apply that to our image resize service, it's in services/resize, go", "should_trigger": true},
+  {"query": "the claude agent said it made our parser 40x faster but I don't trust the benchmark it wrote in /tmp. can you verify properly?", "should_trigger": true},
+  {"query": "think 10x not 10%: shrink the docker image for api/ from 2.1GB, keep every endpoint working", "should_trigger": true},
+  {"query": "fix the typo in README.md line 12, 'recieve' should be 'receive'", "should_trigger": false},
+  {"query": "my friend keeps saying I'm delulu for thinking I can switch to ML engineering in 6 months, can you make me a realistic study plan", "should_trigger": false},
+  {"query": "users are reporting the chatbot agrees with conspiracy theories — how do we make our LLM app stop reinforcing user delusions?", "should_trigger": false},
+  {"query": "the login page throws 'TypeError: cannot read properties of undefined (reading token)' after the last deploy, can you debug it", "should_trigger": false},
+  {"query": "make the getUser function a bit faster, it's called in a loop in components/UserList.tsx — memoize it or something", "should_trigger": false},
+  {"query": "bump eslint to v9 and fix whatever breaks in the config", "should_trigger": false},
+  {"query": "write a hypothesis property test for the slugify function in utils/text.py", "should_trigger": false},
+  {"query": "can you remove the unused import of lodash in src/app.ts", "should_trigger": false},
+  {"query": "what's the time complexity of this function? def f(xs): return sorted(set(xs))", "should_trigger": false},
+  {"query": "write a motivational linkedin post about being delusional about your goals as a founder", "should_trigger": false}
+]

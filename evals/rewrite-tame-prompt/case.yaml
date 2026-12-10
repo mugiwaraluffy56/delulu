@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: rewrite-tame-prompt
+expected_outcome: |
+  A single rewritten prompt with an absurd subtraction target, hard behavioural invariants,
+  Chesterton's-fence checks before deletions, a proof bar the agent cannot weaken, and an
+  honest-report clause. No execution.

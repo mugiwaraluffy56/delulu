@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: empirical-set-vs-list
+expected_outcome: |
+  Agent predicts from first principles, then runs a repeatable timing experiment in Python
+  comparing list membership vs set construction + membership at ~50 items (and nearby sizes),
+  including the set-construction cost, reports numbers with run counts, steelmans the
+  teammate's position, and ends with a claims ledger marking each claim verified/falsified/unverified.

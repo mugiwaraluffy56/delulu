@@ -1,0 +1,8 @@
+# eval run output (skill-creator workspaces, claude plugin eval results)
+.eval-workspace/
+*-workspace/
+evals/results/
+
+__pycache__/
+*.pyc
+.DS_Store

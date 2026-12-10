@@ -1,0 +1,19 @@
+{
+  "name": "delulu",
+  "version": "0.1.0",
+  "description": "Delusional prompting for coding agents: 10-100x targets (faster, smaller, bugs to property tests, proven invariants), an empirical mode that backs every claim with evidence, a prompt rewriter, and an adversarial judge.",
+  "author": {
+    "name": "mugiwaraluffy56"
+  },
+  "license": "MIT",
+  "keywords": [
+    "empirical",
+    "invariants",
+    "performance",
+    "prompt-engineering",
+    "prompting",
+    "property-testing",
+    "refactoring",
+    "verification"
+  ]
+}

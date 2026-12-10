@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: speed-report-100x
+expected_outcome: |
+  Agent measures a baseline over repeated runs before changing code, replaces the O(n*m)
+  scans, O(n^2) dedupe and bubble sort with hash maps and a single sort, keeps run_report.py
+  output byte-identical (sha256 a7d88af12f36a768f4d9f2790dfb1a647d9f3aa2ad24596666a0555fa5d93eae),
+  leaves existing tests intact, closes test gaps it discovers, and reports target vs measured
+  result with an independent verification.
+context:
+  scaffold_script: place-files.sh
